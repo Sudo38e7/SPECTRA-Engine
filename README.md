@@ -1,62 +1,76 @@
+# SPECTRA-Engine
 
-SPECTRA-Engine
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-1.75%2B-orange.svg)](https://www.rust-lang.org/)
 
-SPECTRA-Engine - высокопроизводительный движок на Rust и CUDA для обучения, дообучения и инференса больших языковых моделей (от 1B до 100B параметров) на одной видеокарте с 8 ГБ видеопамяти.
-Движок написан без привязки к Python и сторонним ML-фреймворкам: все вычисления, управление памятью, потоковая загрузка весов и компиляция CUDA-ядер выполняются напрямую в нативном бинарном файле.
+SPECTRA-Engine — нативный Rust/CUDA движок для подготовки данных, обучения, дообучения и инференса языковых моделей.
 
-Возможности
+> Проект находится в активной разработке. Поддержка функций и пресетов зависит от оборудования и должна проверяться в каждом сценарии.
 
-• Обучение сверхбольших моделей в 8 ГБ VRAM: архитектура послойного конвейера (NVMe SSD ↔ ОЗУ ↔ Видеопамять) позволяет работать с моделями до 100 миллиардов параметров без переполнения видеопамяти.
-• Универсальность и автоадаптация под любое оборудование: движок автоматически определяет возможности установленного графического процессора, доступный объём памяти, пропускную способность шины и подбирает оптимальную точность вычислений (BF16, FP16, F32) и размер батча.
-• Высокая скорость за счёт сжатия INT4 на лету: базовые слои хранятся на диске в сжатом 4-битном формате (в 3,6 раза меньше места), заранее подгружаются в фоновом потоке и распаковываются в рабочую точность непосредственно на GPU.
-• Эффективное дообучение без лишних затрат памяти: прямое вычисление низкоранговых адаптеров (LoRA) исключает материализацию плотных матриц градиентов и кратно снижает нагрузку на видеопамять.
-• Нулевой расход ОЗУ на датасет: потоковый загрузчик подключает бинарные корпуса любого объёма через memory-mapped файлы и поддерживает возобновление обучения с любого шага.
-• Полный цикл в одном инструменте: обучение собственного BPE-токенизатора, подготовка бинарных датасетов, инициализация моделей (100M – 100B), обучение, генерация текста и интерактивный чат.
+## Возможности
 
-Архитектура проекта
+- CLI для обучения BPE-токенизатора, подготовки датасетов, обучения, генерации и интерактивного чата.
+- Rust/Candle реализация модели и нативная CUDA-сборка.
+- Пакетные загрузчики с memory-mapped файлами.
+- Adaptive memory и offload-модули для распределения весов и состояний оптимизатора.
+- LoRA/SPECTRA-оптимизатор и инструменты квантизации/деквантизации.
+- Конфигурационные пресеты для моделей от 100M до 100B параметров.
 
-Показать код
-Скачать диаграмму в формате SVG
+## Требования
 
-Требования
+- Windows 10/11 или Linux x86_64.
+- Rust 1.75+.
+- Для CUDA-сборки: NVIDIA GPU, совместимый драйвер и CUDA Toolkit.
 
-• ОС: Windows 10/11 или Linux (x86_64)
-• Компилятор: Rust (cargo 1.75+)
-• GPU: видеокарта NVIDIA с поддержкой CUDA (от 8 ГБ VRAM) и установленный CUDA Toolkit
+## Сборка
 
-Сборка
-
-bash
+```bash
 git clone https://github.com/Sudo38e7/SPECTRA-Engine.git
 cd SPECTRA-Engine
 cargo build --release --features cuda --bin spectra
-Используйте код с осторожностью.
+```
 
-Использование
+Проверка сборки без GPU-фич:
 
+```bash
+cargo build --release --bin spectra
+```
 
-1. Обучение BPE-токенизатора
+## Быстрый старт
 
-bash
-./target/release/spectra tokenizer --text-file corpus.txt --vocab-size 32768 --out tokenizer.json
-Используйте код с осторожностью.
+### Обучение токенизатора
 
-2. Подготовка бинарного датасета
+```bash
+./target/release/spectra tokenizer \
+  --text-file corpus.txt \
+  --vocab-size 32768 \
+  --out tokenizer.json
+```
 
-bash
-./target/release/spectra prepare --text-file corpus.txt --tokenizer tokenizer.json --out dataset.bin
-Используйте код с осторожностью.
+### Подготовка датасета
 
-3. Инициализация модели
+```bash
+./target/release/spectra prepare \
+  --text-file corpus.txt \
+  --tokenizer tokenizer.json \
+  --out dataset.bin
+```
 
-Доступные конфигурации: 100m, 1b, 3b, 5b, 7b, 10b, 15b, 30b, 70b, 100b.
-bash
-./target/release/spectra init --preset 10b --tokenizer tokenizer.json --out model_10b.safetensors --config config_10b.json
-Используйте код с осторожностью.
+### Инициализация модели
 
-4. Запуск обучения
+Доступные пресеты: `100m`, `1b`, `3b`, `5b`, `7b`, `10b`, `15b`, `30b`, `70b`, `100b`.
 
-bash
+```bash
+./target/release/spectra init \
+  --preset 10b \
+  --tokenizer tokenizer.json \
+  --out model_10b.safetensors \
+  --config config_10b.json
+```
+
+### Обучение
+
+```bash
 ./target/release/spectra train \
   --device cuda \
   --tokenizer tokenizer.json \
@@ -67,18 +81,59 @@ bash
   --lr 0.0002 \
   --save-every 50 \
   --verbose
-Используйте код с осторожностью.
+```
 
-5. Генерация текста и интерактивный чат
+### Генерация и чат
 
-bash
-# Одиночная генерация
-./target/release/spectra generate --device cuda --tokenizer tokenizer.json --weights model_10b.safetensors --config config_10b.json --prompt "Объясни принцип работы трансформера:" --tokens 120 --temp 0.7
+```bash
+./target/release/spectra generate \
+  --device cuda \
+  --tokenizer tokenizer.json \
+  --weights model_10b.safetensors \
+  --config config_10b.json \
+  --prompt "Объясни принцип работы трансформера:" \
+  --tokens 120 \
+  --temp 0.7
 
-# Интерактивный режим диалога
-./target/release/spectra chat --device cuda --tokenizer tokenizer.json --weights model_10b.safetensors --config config_10b.json
-Используйте код с осторожностью.
+./target/release/spectra chat \
+  --device cuda \
+  --tokenizer tokenizer.json \
+  --weights model_10b.safetensors \
+  --config config_10b.json
+```
 
-Лицензия
+## Проверка
 
-Проект распространяется под открытой лицензией MIT.
+```bash
+cargo fmt --all -- --check
+cargo check --all-targets
+cargo test --all-targets
+```
+
+Для CUDA-конфигурации дополнительно:
+
+```bash
+cargo check --all-targets --features cuda
+```
+
+## Структура
+
+- `src/main.rs` — CLI и сценарии запуска.
+- `src/model.rs` — архитектура модели.
+- `src/optimizer.rs` — оптимизаторы и состояния обучения.
+- `src/data.rs`, `src/datum.rs` — загрузка данных и датасеты.
+- `src/memory.rs`, `src/atlas.rs` — управление памятью и весами.
+- `src/tokenizer.rs`, `src/tok/` — токенизация и квантизация.
+- `src/zenith/` — orchestration и мониторинг обучения.
+
+## Участие
+
+Ошибки и предложения принимаются через GitHub Issues. Перед pull request ознакомьтесь с [руководством для участников](CONTRIBUTING.md).
+
+## Безопасность
+
+Инструкции по приватному сообщению об уязвимостях находятся в [SECURITY.md](SECURITY.md).
+
+## Лицензия
+
+Проект распространяется по лицензии [MIT](LICENSE).

@@ -1,0 +1,26 @@
+name: Сообщение об ошибке
+description: Сообщить о проблеме в SPECTRA-Engine
+title: "[BUG] "
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Описание
+      description: Что произошло и что вы ожидали?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Воспроизведение
+      description: Команды и минимальные данные для воспроизведения.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Окружение
+      description: ОС, GPU, CUDA, версия Rust и commit SHA.
+    validations:
+      required: true

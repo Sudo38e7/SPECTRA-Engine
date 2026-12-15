@@ -1,8 +1,8 @@
 #![allow(dead_code)]
+pub mod curriculum;
 pub mod monitor;
+pub mod orchestrator;
 pub mod reward;
 pub mod rotator;
-pub mod curriculum;
-pub mod orchestrator;
 
 pub use orchestrator::{ZenithConfig, ZenithOrchestrator};

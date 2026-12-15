@@ -29,10 +29,19 @@ impl AdaptiveMemory {
         } else {
             (MemoryTier::NvmeStream, 1)
         };
-        Self { tier, model_gb, gpu_window_layers: win }
+        Self {
+            tier,
+            model_gb,
+            gpu_window_layers: win,
+        }
     }
 
-    pub fn adapt_plan(&self, req_bs: usize, req_accum: usize, req_seq: usize) -> (usize, usize, usize) {
+    pub fn adapt_plan(
+        &self,
+        req_bs: usize,
+        req_accum: usize,
+        req_seq: usize,
+    ) -> (usize, usize, usize) {
         if self.model_gb > 65.0 {
             return (1, 4, 256);
         }
@@ -74,7 +83,10 @@ impl AdaptiveMemory {
         Ok(())
     }
 
-        pub fn load_shard_any(path: &str, deq: &crate::tok::dequant::TokDequant) -> Result<HashMap<String, Tensor>> {
+    pub fn load_shard_any(
+        path: &str,
+        deq: &crate::tok::dequant::TokDequant,
+    ) -> Result<HashMap<String, Tensor>> {
         let mut map = candle_core::safetensors::load(path, &candle_core::Device::Cpu)?;
         let q4_path = format!("{}.q4", path);
         if std::path::Path::new(&q4_path).exists() {
@@ -82,12 +94,24 @@ impl AdaptiveMemory {
             let mut off = 4usize;
             let count = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;
             for _ in 0..count {
-                let nlen = u32::from_le_bytes([blob[off], blob[off+1], blob[off+2], blob[off+3]]) as usize; off += 4;
-                let name = std::str::from_utf8(&blob[off..off+nlen])?.to_string(); off += nlen;
-                let r = u32::from_le_bytes([blob[off], blob[off+1], blob[off+2], blob[off+3]]) as usize; off += 4;
-                let c = u32::from_le_bytes([blob[off], blob[off+1], blob[off+2], blob[off+3]]) as usize; off += 4;
-                let qlen = u32::from_le_bytes([blob[off], blob[off+1], blob[off+2], blob[off+3]]) as usize; off += 4;
-                let q4 = crate::tok::dequant::Int4Layer::from_bytes(&blob[off..off+qlen]).map_err(|e| anyhow::anyhow!(e))?;
+                let nlen =
+                    u32::from_le_bytes([blob[off], blob[off + 1], blob[off + 2], blob[off + 3]])
+                        as usize;
+                off += 4;
+                let name = std::str::from_utf8(&blob[off..off + nlen])?.to_string();
+                off += nlen;
+                let r = u32::from_le_bytes([blob[off], blob[off + 1], blob[off + 2], blob[off + 3]])
+                    as usize;
+                off += 4;
+                let c = u32::from_le_bytes([blob[off], blob[off + 1], blob[off + 2], blob[off + 3]])
+                    as usize;
+                off += 4;
+                let qlen =
+                    u32::from_le_bytes([blob[off], blob[off + 1], blob[off + 2], blob[off + 3]])
+                        as usize;
+                off += 4;
+                let q4 = crate::tok::dequant::Int4Layer::from_bytes(&blob[off..off + qlen])
+                    .map_err(|e| anyhow::anyhow!(e))?;
                 off += qlen;
                 let bf16_vec = deq.dequant_to_bf16(&q4).map_err(|e| anyhow::anyhow!(e))?;
                 let t = Tensor::from_vec(bf16_vec, (r, c), &candle_core::Device::Cpu)?;
@@ -105,7 +129,10 @@ impl AdaptiveMemory {
         let data = vm.data().lock().unwrap();
         let mut map: HashMap<String, Tensor> = HashMap::with_capacity(data.len());
         for (name, var) in data.iter() {
-            map.insert(name.clone(), var.as_tensor().to_device(&candle_core::Device::Cpu)?);
+            map.insert(
+                name.clone(),
+                var.as_tensor().to_device(&candle_core::Device::Cpu)?,
+            );
         }
         drop(data);
         candle_core::safetensors::save(&map, path)?;
@@ -120,7 +147,10 @@ impl AdaptiveMemory {
             let t = var.as_tensor().to_device(&candle_core::Device::Cpu)?;
             if t.rank() == 2 && !name.contains("norm") {
                 let dims = t.dims().to_vec();
-                let flat = t.to_dtype(candle_core::DType::F32)?.flatten_all()?.to_vec1::<f32>()?;
+                let flat = t
+                    .to_dtype(candle_core::DType::F32)?
+                    .flatten_all()?
+                    .to_vec1::<f32>()?;
                 let q4 = crate::tok::dequant::Int4Layer::quantize_f32(&flat, 128).to_bytes();
                 q4_entries.push((name.clone(), dims, q4));
             } else {
