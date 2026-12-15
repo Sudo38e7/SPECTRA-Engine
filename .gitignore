@@ -1,0 +1,8 @@
+/target/
+**/*.rs.bk
+*.safetensors
+*.bin
+*.q4
+*_shards/
+*_state.json
+.tmp*
