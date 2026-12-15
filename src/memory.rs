@@ -33,19 +33,23 @@ impl AdaptiveMemory {
     }
 
     pub fn adapt_plan(&self, req_bs: usize, req_accum: usize, req_seq: usize) -> (usize, usize, usize) {
-        let target_toks = (req_bs.max(1) * req_accum.max(1) * req_seq.max(64)).max(2048);
+        if self.model_gb > 65.0 {
+            return (1, 4, 256);
+        }
+        if self.model_gb > 25.0 {
+            return (1, 8, 512);
+        }
+        if self.model_gb > 6.2 {
+            return (1, 8, 1024);
+        }
+        let target_toks = (req_bs.max(1) * req_accum.max(1) * req_seq.max(64)).max(4096);
         let (safe_bs, safe_seq) = if self.model_gb <= 1.2 {
             (req_bs.max(1).min(4), req_seq.clamp(256, 1024))
         } else if self.model_gb <= 2.5 {
-            (1, req_seq.clamp(512, 1024))
-        } else if self.model_gb <= 6.2 {
-            (1, req_seq.clamp(256, 512))
+            (1, 256)
         } else {
-            (1, req_seq.clamp(512, 1024))
+            (1, 512)
         };
-        if self.model_gb > 25.0 {
-            return (1, 4, 256);
-        }
         let toks_per_micro = safe_bs * safe_seq;
         let safe_accum = ((target_toks + toks_per_micro - 1) / toks_per_micro).max(1);
         (safe_bs, safe_accum, safe_seq)
