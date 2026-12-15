@@ -10,19 +10,27 @@ fn orthogonalize_columns(mat: &Tensor) -> Result<Tensor> {
         let mut v: Vec<f32> = (0..rows).map(|r| data[r][c]).collect();
         for prev in &vecs {
             let dot: f32 = v.iter().zip(prev.iter()).map(|(a, b)| a * b).sum();
-            for r in 0..rows { v[r] -= dot * prev[r]; }
+            for r in 0..rows {
+                v[r] -= dot * prev[r];
+            }
         }
         let norm: f32 = v.iter().map(|x| x * x).sum::<f32>().sqrt();
         if norm > 1e-6 {
-            for r in 0..rows { v[r] /= norm; }
+            for r in 0..rows {
+                v[r] /= norm;
+            }
         } else {
-            for r in 0..rows { v[r] = if r == c % rows { 1.0 } else { 0.0 }; }
+            for r in 0..rows {
+                v[r] = if r == c % rows { 1.0 } else { 0.0 };
+            }
         }
         vecs.push(v);
     }
     let mut flat = vec![0.0f32; rows * cols];
     for c in 0..cols {
-        for r in 0..rows { flat[r * cols + c] = vecs[c][r]; }
+        for r in 0..rows {
+            flat[r * cols + c] = vecs[c][r];
+        }
     }
     Tensor::from_vec(flat, (rows, cols), mat.device())
 }
@@ -41,7 +49,13 @@ pub struct SpectraOptimizer {
 
 #[allow(dead_code)]
 impl SpectraOptimizer {
-    pub fn new(out_dim: usize, in_dim: usize, rank: usize, device: &Device, offload: bool) -> Result<Self> {
+    pub fn new(
+        out_dim: usize,
+        in_dim: usize,
+        rank: usize,
+        device: &Device,
+        offload: bool,
+    ) -> Result<Self> {
         let state_dev = if offload { Device::Cpu } else { device.clone() };
         let mut flat = vec![0.0f32; in_dim * rank];
         for r in 0..in_dim {
@@ -54,14 +68,35 @@ impl SpectraOptimizer {
         let proj = orthogonalize_columns(&raw)?.to_device(&state_dev)?;
         let zeros = Tensor::zeros((out_dim, rank), DType::F32, &state_dev)?;
         let proj_t = proj.t()?.contiguous()?;
-        Ok(Self { proj, proj_t, m_proj: zeros.clone(), v_proj: zeros, rank, step_count: 0, refresh_every: 150, state_device: state_dev })
+        Ok(Self {
+            proj,
+            proj_t,
+            m_proj: zeros.clone(),
+            v_proj: zeros,
+            rank,
+            step_count: 0,
+            refresh_every: 150,
+            state_device: state_dev,
+        })
     }
 
-    pub fn load_or_new(name: &str, out_dim: usize, in_dim: usize, rank: usize, device: &Device, offload: bool, opt_path: &str) -> Result<Self> {
+    pub fn load_or_new(
+        name: &str,
+        out_dim: usize,
+        in_dim: usize,
+        rank: usize,
+        device: &Device,
+        offload: bool,
+        opt_path: &str,
+    ) -> Result<Self> {
         let mut s = Self::new(out_dim, in_dim, rank, device, offload)?;
         if Path::new(opt_path).exists() {
             if let Ok(map) = candle_core::safetensors::load(opt_path, &s.state_device) {
-                if let (Some(p), Some(m), Some(v)) = (map.get(&format!("{name}.proj")), map.get(&format!("{name}.m")), map.get(&format!("{name}.v"))) {
+                if let (Some(p), Some(m), Some(v)) = (
+                    map.get(&format!("{name}.proj")),
+                    map.get(&format!("{name}.m")),
+                    map.get(&format!("{name}.v")),
+                ) {
                     s.proj = p.clone();
                     s.proj_t = p.t()?.contiguous()?;
                     s.m_proj = m.clone();
@@ -94,10 +129,20 @@ impl SpectraOptimizer {
         Ok(())
     }
 
-    pub fn step(&mut self, grad: &Tensor, lr: f32, beta1: f32, beta2: f32, eps: f32, compute_dev: &Device) -> Result<Tensor> {
+    pub fn step(
+        &mut self,
+        grad: &Tensor,
+        lr: f32,
+        beta1: f32,
+        beta2: f32,
+        eps: f32,
+        compute_dev: &Device,
+    ) -> Result<Tensor> {
         let dt = grad.dtype();
         let grad = &grad.to_dtype(DType::F32)?;
-        if self.step_count == 0 || (self.refresh_every > 0 && self.step_count % self.refresh_every == 0) {
+        if self.step_count == 0
+            || (self.refresh_every > 0 && self.step_count % self.refresh_every == 0)
+        {
             self.align_to_grad(grad)?;
         }
         self.step_count += 1;
@@ -139,11 +184,19 @@ impl FullAdamState {
         })
     }
 
-    pub fn load_or_new(name: &str, shape: &[usize], device: &Device, offload: bool, opt_path: &str) -> Result<Self> {
+    pub fn load_or_new(
+        name: &str,
+        shape: &[usize],
+        device: &Device,
+        offload: bool,
+        opt_path: &str,
+    ) -> Result<Self> {
         let mut s = Self::new(shape, device, offload)?;
         if Path::new(opt_path).exists() {
             if let Ok(map) = candle_core::safetensors::load(opt_path, &s.state_device) {
-                if let (Some(m), Some(v)) = (map.get(&format!("{name}.m")), map.get(&format!("{name}.v"))) {
+                if let (Some(m), Some(v)) =
+                    (map.get(&format!("{name}.m")), map.get(&format!("{name}.v")))
+                {
                     s.m = m.clone();
                     s.v = v.clone();
                     s.step_count = 1;
@@ -159,7 +212,14 @@ impl FullAdamState {
         Ok(())
     }
 
-    pub fn step(&mut self, grad: &Tensor, lr: f32, beta1: f32, beta2: f32, eps: f32) -> Result<Tensor> {
+    pub fn step(
+        &mut self,
+        grad: &Tensor,
+        lr: f32,
+        beta1: f32,
+        beta2: f32,
+        eps: f32,
+    ) -> Result<Tensor> {
         let dt = grad.dtype();
         let compute_dev = grad.device();
         let grad = &grad.to_dtype(DType::F32)?;

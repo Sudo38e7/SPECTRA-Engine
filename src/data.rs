@@ -1,4 +1,4 @@
-﻿use anyhow::Result;
+use anyhow::Result;
 use candle_core::{Device, Tensor};
 use memmap2::Mmap;
 use std::fs::File;
@@ -37,7 +37,11 @@ pub struct TextLoader {
 }
 
 impl TextLoader {
-    pub fn compile_to_bin(txt_path: &str, tok: &crate::tokenizer::BpeTokenizer, bin_path: &str) -> Result<usize> {
+    pub fn compile_to_bin(
+        txt_path: &str,
+        tok: &crate::tokenizer::BpeTokenizer,
+        bin_path: &str,
+    ) -> Result<usize> {
         let text = std::fs::read_to_string(txt_path)?;
         let ids = tok.encode(&text);
         let file = File::create(bin_path)?;
@@ -49,25 +53,61 @@ impl TextLoader {
         Ok(ids.len())
     }
 
-    pub fn from_file(path: &str, tok: &crate::tokenizer::BpeTokenizer, seq_len: usize, batch_size: usize, device: &Device) -> Result<Self> {
+    pub fn from_file(
+        path: &str,
+        tok: &crate::tokenizer::BpeTokenizer,
+        seq_len: usize,
+        batch_size: usize,
+        device: &Device,
+    ) -> Result<Self> {
         if path.ends_with(".bin") {
             let file = File::open(path)?;
             let mmap = unsafe { Mmap::map(&file)? };
             let len = mmap.len() / 4;
-            println!("DATA (MMAP STREAM): {} -> {} BPE tokens (~0 MB RAM)", path, len);
-            Ok(Self { storage: TokenStorage::Mmap { mmap, len }, seq_len, batch_size, device: device.clone(), cursor: 0 })
+            println!(
+                "DATA (MMAP STREAM): {} -> {} BPE tokens (~0 MB RAM)",
+                path, len
+            );
+            Ok(Self {
+                storage: TokenStorage::Mmap { mmap, len },
+                seq_len,
+                batch_size,
+                device: device.clone(),
+                cursor: 0,
+            })
         } else {
             let text = std::fs::read_to_string(path)?;
             let ids = tok.encode(&text);
-            println!("DATA: encoded {} chars -> {} BPE tokens", text.chars().count(), ids.len());
-            Ok(Self { storage: TokenStorage::Vec(ids), seq_len, batch_size, device: device.clone(), cursor: 0 })
+            println!(
+                "DATA: encoded {} chars -> {} BPE tokens",
+                text.chars().count(),
+                ids.len()
+            );
+            Ok(Self {
+                storage: TokenStorage::Vec(ids),
+                seq_len,
+                batch_size,
+                device: device.clone(),
+                cursor: 0,
+            })
         }
     }
 
-    pub fn from_builtin(tok: &crate::tokenizer::BpeTokenizer, seq_len: usize, batch_size: usize, device: &Device) -> Result<Self> {
+    pub fn from_builtin(
+        tok: &crate::tokenizer::BpeTokenizer,
+        seq_len: usize,
+        batch_size: usize,
+        device: &Device,
+    ) -> Result<Self> {
         let base = "Пользователь: Привет!\nАссистент: Привет! Чем я могу помочь?\n\n";
         let ids = tok.encode(&base.repeat(2000));
-        Ok(Self { storage: TokenStorage::Vec(ids), seq_len, batch_size, device: device.clone(), cursor: 0 })
+        Ok(Self {
+            storage: TokenStorage::Vec(ids),
+            seq_len,
+            batch_size,
+            device: device.clone(),
+            cursor: 0,
+        })
     }
 
     pub fn next_batch(&mut self) -> Result<Tensor> {
@@ -83,7 +123,11 @@ impl TextLoader {
             }
             self.cursor = (self.cursor + self.seq_len) % total.saturating_sub(stride).max(1);
         }
-        Ok(Tensor::from_vec(flat, (self.batch_size, stride), &self.device)?)
+        Ok(Tensor::from_vec(
+            flat,
+            (self.batch_size, stride),
+            &self.device,
+        )?)
     }
 
     pub fn random_batch(&self) -> Result<Tensor> {
@@ -97,6 +141,10 @@ impl TextLoader {
                 flat.push(self.storage.get((start + k) % total));
             }
         }
-        Ok(Tensor::from_vec(flat, (self.batch_size, stride), &self.device)?)
+        Ok(Tensor::from_vec(
+            flat,
+            (self.batch_size, stride),
+            &self.device,
+        )?)
     }
 }

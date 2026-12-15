@@ -2,6 +2,9 @@
 name = "spectra"
 version = "0.1.0"
 edition = "2021"
+description = "Native Rust/CUDA engine for training and inference of language models"
+license = "MIT"
+repository = "https://github.com/Sudo38e7/SPECTRA-Engine"
 
 [features]
 default = []

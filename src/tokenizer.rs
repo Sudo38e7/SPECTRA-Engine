@@ -1,4 +1,4 @@
-﻿use anyhow::Result;
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -23,8 +23,12 @@ impl BpeTokenizer {
                     *counts.entry((w[0], w[1])).or_insert(0) += 1;
                 }
             }
-            let Some((&best_pair, &best_cnt)) = counts.iter().max_by_key(|(_, &c)| c) else { break };
-            if best_cnt < 3 { break; }
+            let Some((&best_pair, &best_cnt)) = counts.iter().max_by_key(|(_, &c)| c) else {
+                break;
+            };
+            if best_cnt < 3 {
+                break;
+            }
             let new_id = vocab.len() as u32;
             let mut merged_bytes = vocab[best_pair.0 as usize].clone();
             merged_bytes.extend_from_slice(&vocab[best_pair.1 as usize]);
@@ -76,7 +80,9 @@ impl BpeTokenizer {
         String::from_utf8_lossy(&out).into_owned()
     }
 
-    pub fn vocab_size(&self) -> usize { self.vocab.len() }
+    pub fn vocab_size(&self) -> usize {
+        self.vocab.len()
+    }
 
     pub fn save(&self, path: &str) -> Result<()> {
         std::fs::write(path, serde_json::to_string(self)?)?;
